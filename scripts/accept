@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+source scripts/lab
+lab
+[[ ${ALLOW_CHAOS:-} == sre-lab ]] || { echo "Full drill needs ALLOW_CHAOS=sre-lab" >&2; exit 1; }
+umask 077
+make verify-stack
+make archive-restore
+make smoke-test
+make backup
+make restore-isolated
+for mode in smoke reservations baseline load; do
+  MODE=$mode make load-test
+done
+bash tests/alert
+make verify-stack

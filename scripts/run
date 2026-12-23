@@ -7,6 +7,11 @@ local-down) lab; [[ ${DELETE_LAB:-} == sre-lab ]] || { echo "Set DELETE_LAB=sre-
 smoke-test) lab; forward; python3 scripts/smoke.py ;;
 load-test) lab; bash performance/run ;;
 chaos-test) lab; bash chaos/run ;;
+restore-isolated) bash backup/isolated ;;
+archive-check|archive-restore) lab; bash backup/archive "${1#archive-}" ;;
+verify-stack) lab; bash scripts/verify-stack ;;
+accept-lab) lab; bash scripts/accept ;;
+verify-gitops) lab; bash gitops/verify ;;
 backup|restore) lab; bash backup/run "$1" ;;
 aws-cost-estimate) python3 finops/estimate.py ;;
 aws-*) bash scripts/aws "${1#aws-}" ;;

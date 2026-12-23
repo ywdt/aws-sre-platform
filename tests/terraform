@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Stream only source files. Never mount a backend configuration, state or host AWS credentials.
+tar -cf - terraform/environments/aws/main.tf terraform/modules/node/{main.tf,bootstrap.sh} |
+  docker run --rm -i --entrypoint sh hashicorp/terraform:1.12.2 -ec '
+    cd /tmp
+    tar xf -
+    terraform fmt -check -recursive terraform
+    terraform -chdir=terraform/environments/aws init -backend=false -input=false
+    terraform -chdir=terraform/environments/aws validate
+  '

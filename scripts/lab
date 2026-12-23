@@ -20,3 +20,34 @@ forward(){
   return 1
 }
 mkdir -p .artifacts
+api_resource(){
+  local target
+  target=$(k get hpa api --ignore-not-found -o jsonpath='{.spec.scaleTargetRef.kind}') || return 1
+  case "$target" in
+    Rollout) echo rollouts.argoproj.io/api ;;
+    Deployment|"") echo deploy/api ;;
+    *) echo "Unknown API workload $target" >&2; return 1 ;;
+  esac
+}
+wait_app(){
+  local api generation observed phase i
+  k rollout status sts/db --timeout=180s
+  k rollout status deploy/worker --timeout=180s
+  api=$(api_resource)
+  if [[ $api == deploy/api ]]; then
+    k rollout status deploy/api --timeout=180s
+    return
+  fi
+  for ((i=0; i<120; i++)); do
+    read -r generation observed phase <<< "$(k get "$api" -o jsonpath='{.metadata.generation}{" "}{.status.observedGeneration}{" "}{.status.phase}')"
+    if [[ $generation == "$observed" && -n $generation ]]; then
+      case $phase in
+        Healthy) return 0 ;;
+        Degraded|Aborted) echo "API rollout $phase" >&2; return 1 ;;
+      esac
+    fi
+    sleep 3
+  done
+  echo "API rollout did not become healthy" >&2
+  return 1
+}

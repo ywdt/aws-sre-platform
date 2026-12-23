@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+file=${1:-.artifacts/tickets.dump}
+[[ $file =~ ^\.artifacts/(tickets|scheduled-[0-9]{14})\.dump$ ]] || exit 2
+[[ $(shasum -a 256 "$file") == "$(cat "$file.sha256")" ]] || { echo "Backup checksum mismatch" >&2; exit 1; }
+start=$(date +%s)
+docker run --rm --network none --user postgres --read-only --cap-drop ALL \
+  --tmpfs /var/lib/postgresql/data:rw,uid=70,gid=70,mode=0700,size=512m \
+  --tmpfs /tmp:rw,size=64m -i -e "VERIFY=$(cat backup/verify.sql)" \
+  --entrypoint sh postgres:17.6-alpine -ec '
+    initdb -D "$PGDATA" --locale=C --encoding=UTF8 -A trust >/dev/null
+    pg_ctl -D "$PGDATA" -o "-k /tmp -h localhost" -w start >/dev/null
+    export PGHOST=/tmp
+    createdb drill
+    pg_restore --no-owner --no-acl --exit-on-error --single-transaction -d drill
+    test "$(psql -X -v ON_ERROR_STOP=1 -d drill -Atc "$VERIFY")" = t
+  ' < "$file"
+echo "Verified $file in isolated PostgreSQL, elapsed $(($(date +%s)-start))s" | tee -a .artifacts/restore.log

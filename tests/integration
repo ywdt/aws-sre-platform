@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# All test processes share the temporary database container's loopback only.
+set -euo pipefail
+image=tickets:dev
+pg=$(docker run -d --rm --network none --tmpfs /var/lib/postgresql/data:rw,size=256m \
+  -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17.6-alpine)
+containers=("$pg")
+cleanup(){
+  for ((i=${#containers[@]}-1; i>=0; i--)); do
+    docker stop -t 5 "${containers[i]}" >/dev/null || true
+  done
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+for i in {1..45}; do
+  if docker exec "$pg" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
+  sleep 1
+done
+net="container:$pg"
+opts=(--rm --network "$net" --read-only -e PGHOST=127.0.0.1 -e PGUSER=postgres -e PYTHONPATH=/srv)
+docker run "${opts[@]}" -i "$image" python - < tests/postgres.py
+docker exec "$pg" createdb -U postgres tickets
+opts+=(-e PGDATABASE=tickets)
+docker run "${opts[@]}" "$image" python -c 'from runtime import database
+from store import initialize
+with database() as q:
+    initialize(q)'
+containers+=("$(docker run -d "${opts[@]}" "$image" python -m worker.main)")
+api=$(docker run -d "${opts[@]}" "$image" uvicorn api.main:app --host 127.0.0.1 --port 8081)
+containers+=("$api")
+for i in {1..30}; do
+  if docker exec "$api" python -c 'from urllib.request import urlopen; urlopen("http://127.0.0.1:8081/ready", timeout=2)' 2>/dev/null; then break; fi
+  if [[ $i == 30 ]]; then echo "API did not become ready" >&2; exit 1; fi
+  sleep 1
+done
+mkdir -p .artifacts/isolated
+profiles=(reservations smoke)
+if [[ ${COMPARE:-0} == 1 ]]; then profiles+=(baseline-1 baseline-2 load); fi
+reports=()
+for profile in "${profiles[@]}"; do
+  mode=${profile%-*}
+  path=".artifacts/isolated/$profile.json"
+  reports+=("$path")
+  docker run --rm -i --network "$net" -e ISOLATED=1 -e MODE="$mode" grafana/k6:1.1.0 run --quiet - < performance/k6/tickets.js |
+    sed -n 's/^K6RESULT //p' > "$path"
+done
+python3 performance/report.py "${reports[@]}"

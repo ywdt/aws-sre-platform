@@ -2,10 +2,25 @@ source scripts/lab
 lab
 fault=${FAULT:-pod}
 [[ ${ALLOW_CHAOS:-} == sre-lab ]] || { echo "Set ALLOW_CHAOS=sre-lab"; exit 1; }
-[[ $(k get applications.argoproj.io -A -o name 2>/dev/null | grep -c /tickets || true) == 0 ]] || exit 1
-for d in deploy/api deploy/worker sts/db; do k rollout status "$d" --timeout=60s; done
+argo=$(k get crd applications.argoproj.io --ignore-not-found -o name)
+if [[ -n $argo ]]; then
+  apps=$(k get applications.argoproj.io -A -o name)
+  if grep -q '/tickets$' <<< "$apps"; then
+    echo "Disable GitOps management of tickets before fault injection" >&2
+    exit 1
+  fi
+fi
+api=$(api_resource)
+if [[ $fault == invalid && $api != deploy/api ]]; then
+  echo "Invalid-image experiment requires a Deployment" >&2
+  exit 2
+fi
+wait_app
 [[ $(k get sts db -o jsonpath='{.status.readyReplicas}') == 1 ]]
-out=.artifacts/chaos-$(date +%s).log
+id=${DRILL_ID:-$(date +%s)-$$}
+[[ $id =~ ^[a-zA-Z0-9_-]+$ ]] || exit 2
+umask 077
+out=.artifacts/chaos-$id.log
 stamp(){ echo "$(date +%s) $*" | tee -a "$out"; }
 cleanup(){
   case "$fault" in
@@ -19,9 +34,9 @@ trap 'exit 130' INT TERM
 stamp inject "$fault"
 case "$fault" in
   pod) k delete pod "$(k get pods -l app=api -o jsonpath='{.items[0].metadata.name}')" --wait=false ;;
-  crash) k exec deploy/api -c api -- python -c 'import os; os.kill(1,9)' || true ;;
+  crash) k exec svc/api -c api -- python -c 'import os; os.kill(1,9)' || true ;;
   database|invalid)
-    old=$(k get deploy api -o jsonpath='{.spec.template.spec.containers[0].image}')
+    old=$(k get "$api" -o jsonpath='{.spec.template.spec.containers[0].image}')
     trap cleanup EXIT
     if [[ $fault == database ]]; then k scale sts/db --replicas=0; sleep 110
     else k set image deploy/api api=invalid.invalid/tickets:missing; sleep 30; fi ;;
@@ -50,6 +65,6 @@ esac
 stamp mitigation
 cleanup
 trap - EXIT
-for d in sts/db deploy/api deploy/worker; do k rollout status "$d" --timeout=180s; done
+wait_app
 make smoke-test
 stamp recovered

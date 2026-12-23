@@ -12,3 +12,5 @@ resources:
   requests: {cpu: 100m, memory: 96Mi}
   limits: {cpu: 500m, memory: 192Mi}
 checkArchiveVolume: false
+prometheusAddress: http://mon-kube-prometheus-stack-prometheus.monitoring.svc:9090
+localImageID: ""

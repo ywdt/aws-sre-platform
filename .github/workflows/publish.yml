@@ -1,6 +1,7 @@
 name: release
 on: workflow_dispatch
 permissions:
+  actions: read
   contents: write
   packages: write
 jobs:
@@ -8,6 +9,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
+    - name: Require successful verification for this main commit
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main&per_page=1" --jq '.workflow_runs[0].conclusion')
+        test "$result" = success
     - uses: actions/checkout@v6
     - run: |
         image=ghcr.io/${GITHUB_REPOSITORY,,}/tickets:$GITHUB_SHA

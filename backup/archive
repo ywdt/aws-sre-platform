@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+source scripts/lab
+lab
+umask 077
+name=archive-reader-$(date +%s)-$$
+image=$(k get cronjob archive -o jsonpath='{.spec.jobTemplate.spec.template.spec.containers[0].image}')
+[[ $image =~ ^[a-zA-Z0-9./:@_-]+$ ]]
+k create -f - <<YAML
+apiVersion: v1
+kind: Pod
+metadata: {name: $name}
+spec:
+  activeDeadlineSeconds: 300
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, seccompProfile: {type: RuntimeDefault}}
+  containers:
+  - name: reader
+    image: "$image"
+    command: [sleep, "280"]
+    securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+    resources:
+      requests: {cpu: 20m, memory: 16Mi}
+      limits: {cpu: 250m, memory: 128Mi}
+    volumeMounts:
+    - {name: archives, mountPath: /archives, readOnly: true}
+  volumes:
+  - name: archives
+    persistentVolumeClaim: {claimName: archives, readOnly: true}
+YAML
+temp=
+cleanup(){
+  if [[ -n $temp ]]; then rm -f "$temp"; fi
+  k delete pod "$name" --ignore-not-found --wait=false
+}
+trap cleanup EXIT
+k wait --for=condition=Ready "pod/$name" --timeout=120s
+stamp=$(k exec "$name" -- sh -ec 'for f in /archives/*.dump; do test -f "$f"; done; basename "$f" .dump')
+[[ $stamp =~ ^[0-9]{14}$ ]]
+path=/archives/$stamp.dump
+expected=$(k exec "$name" -- cat "$path.sha256" | awk 'NR==1{print $1}')
+[[ $expected =~ ^[0-9a-f]{64}$ ]]
+temp=$(mktemp .artifacts/archive.XXXXXX)
+k exec "$name" -- cat "$path" > "$temp"
+[[ $(shasum -a 256 "$temp" | awk '{print $1}') == "$expected" ]] || { echo "Archive checksum mismatch" >&2; exit 1; }
+k exec -i db-0 -- pg_restore -f /dev/null < "$temp"
+file=.artifacts/scheduled-$stamp.dump
+mv "$temp" "$file"
+temp=
+shasum -a 256 "$file" > "$file.sha256"
+python3 backup/age.py "$stamp" | tee -a .artifacts/archive.log
+if [[ ${1:-} == restore ]]; then bash backup/isolated "$file"; fi

@@ -4,9 +4,10 @@ lab
 [[ ${ALLOW_CHAOS:-} == sre-lab ]]
 kubectl --context "$ctx" -n monitoring rollout status deploy/responder --timeout=90s
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-FAULT=database make chaos-test
+id="database-$(date +%s)-$$"
+DRILL_ID="$id" FAULT=database make chaos-test
 for i in {1..36}; do
-  if kubectl --context "$ctx" -n monitoring logs deploy/responder --since-time="$since" | python3 tests/check_pages.py "$since"; then
+  if kubectl --context "$ctx" -n monitoring logs deploy/responder --since-time="$since" | PYTHONPATH=. python3 tests/check_pages.py "$since" ".artifacts/chaos-$id.log"; then
     echo "Verified firing and resolved database pages"
     exit 0
   fi

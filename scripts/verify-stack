@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+source scripts/lab
+lab
+wait_app
+kubectl --context "$ctx" -n monitoring rollout status deploy/responder --timeout=120s
+python3 scripts/stack.py

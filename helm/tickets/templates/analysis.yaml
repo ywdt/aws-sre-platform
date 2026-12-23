@@ -1,0 +1,28 @@
+{{- if .Values.canary }}
+{{- if or (not .Values.monitor) (lt (int .Values.replicas) 2) (lt (int .Values.max) 2) }}
+{{- fail "Canary requires monitoring and at least two API replicas" }}
+{{- end }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata: {name: api-availability}
+spec:
+  args:
+  - name: hash
+  metrics:
+  - name: availability
+    initialDelay: 90s
+    interval: 30s
+    count: 3
+    failureLimit: 0
+    successCondition: len(result) == 1 && result[0] >= 0.999
+    failureCondition: len(result) != 1 || result[0] < 0.999
+    provider:
+      prometheus:
+        address: {{ .Values.prometheusAddress | quote }}
+        query: |
+          (
+            sum(increase(ticket_requests_total{namespace="{{ .Release.Namespace }}",service="api",rollout_hash="{{ "{{args.hash}}" }}",result="good"}[1m]))
+            /
+            (sum(increase(ticket_requests_total{namespace="{{ .Release.Namespace }}",service="api",rollout_hash="{{ "{{args.hash}}" }}"}[1m])) >= 20)
+          ) or vector(0)
+{{- end }}

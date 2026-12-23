@@ -54,7 +54,14 @@ kind: ServiceMonitor
 metadata: {name: tickets, labels: {release: mon}}
 spec:
   selector: {matchLabels: {metrics: tickets}}
-  endpoints: [{port: http, interval: 15s}]
+  endpoints:
+  - port: http
+    interval: 15s
+    {{- if .Values.canary }}
+    relabelings:
+    - sourceLabels: [__meta_kubernetes_pod_label_rollouts_pod_template_hash]
+      targetLabel: rollout_hash
+    {{- end }}
 {{ end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+source scripts/lab
+lab
+: "${REVISION:?Set REVISION to the Git commit containing the release manifest}"
+[[ $REVISION =~ ^[0-9a-f]{40}$ ]]
+image=$(git show "$REVISION:gitops/release.yaml" | awk '$1=="image:"{print $2}')
+[[ $image =~ ^ghcr.io/[a-z0-9._/-]+/tickets:[0-9a-f]{40}$ ]]
+read_sync(){
+  kubectl --context "$ctx" -n argocd get application tickets -o jsonpath='{.status.sync.revision}{" "}{.status.sync.status}{" "}{.status.health.status}'
+}
+for i in {1..90}; do
+  status=$(read_sync)
+  if [[ $status == "$REVISION Synced Healthy" ]]; then
+    wait_app
+    for resource in "$(api_resource)" deploy/worker; do
+      [[ $(k get "$resource" -o jsonpath='{.spec.template.spec.containers[0].image}') == "$image" ]]
+    done
+    [[ $(read_sync) == "$status" ]] || continue
+    echo "Verified healthy Git revision $REVISION and workloads on $image"
+    exit 0
+  fi
+  sleep 5
+done
+echo "Expected synced healthy revision $REVISION, observed $status" >&2
+exit 1

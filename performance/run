@@ -1,13 +1,23 @@
 source scripts/lab
 lab
 mode=${MODE:-baseline}
-case "$mode" in baseline|smoke|load|stress|spike|endurance) ;; *) exit 2;; esac
-out=.artifacts/$(date -u +%Y%m%dT%H%M%SZ)-$mode
-k get deploy api -o json > "$out.config"
+case "$mode" in baseline|smoke|reservations|load|stress|spike|endurance) ;; *) exit 2;; esac
+umask 077
+mkdir -p .artifacts/k6
+out=.artifacts/k6/$(date -u +%Y%m%dT%H%M%SZ)-$$-$mode
+api=$(api_resource)
+k get "$api" -o json > "$out.config"
 name="load-$(date +%s)-$$"
 k create configmap "$name" --from-file=performance/k6/tickets.js
+stop_sampling(){
+  if [[ -n ${sampler:-} ]]; then
+    kill "$sampler" 2>/dev/null || true
+    wait "$sampler" 2>/dev/null || true
+    sampler=
+  fi
+}
 cleanup(){
-  if [[ -n ${sampler:-} ]]; then kill "$sampler" 2>/dev/null || true; fi
+  stop_sampling
   k delete pod "$name" --ignore-not-found --wait=false
   k delete configmap "$name" --ignore-not-found
 }
@@ -31,6 +41,7 @@ spec:
     image: grafana/k6:1.1.0
     args: [run, --quiet, /script/tickets.js]
     env:
+    - {name: RUN_ID, value: "$name"}
     - {name: MODE, value: "$mode"}
     - {name: SECONDS_TEST, value: "$duration"}
     resources:
@@ -38,19 +49,30 @@ spec:
       limits: {cpu: "1", memory: 384Mi}
     volumeMounts: [{name: script, mountPath: /script}]
 YAML
+sample_hpa(){
+  k get hpa api --ignore-not-found -o jsonpath='{.status}{"\n"}' >> "$out.hpa"
+}
+sample_hpa
 (
   while true; do
     date -u
-    k get hpa
+    sample_hpa
     k top pods || true
     sleep 10
   done
 ) > "$out.resources" &
 sampler=$!
-k wait --for=condition=Ready "pod/$name" --timeout=120s
+for i in {1..120}; do
+  phase=$(k get pod "$name" -o jsonpath='{.status.phase}')
+  case "$phase" in Running|Succeeded|Failed) break ;; esac
+  sleep 1
+done
 k logs -f "$name" | tee "$out.log"
+stop_sampling
+sample_hpa
 sed -n 's/^K6RESULT //p' "$out.log" > "$out.json"
 test -s "$out.json" || { rm -f "$out.json"; echo "No k6 result, see $out.log"; exit 1; }
-python3 performance/report.py .artifacts/*-*.json > .artifacts/comparison.md
+python3 performance/report.py .artifacts/k6/*-*.json > .artifacts/comparison.md
 cat .artifacts/comparison.md
+python3 performance/scaling.py "$out.hpa" | tee "$out.scaling"
 k wait --for=jsonpath='{.status.phase}'=Succeeded "pod/$name" --timeout=10s
