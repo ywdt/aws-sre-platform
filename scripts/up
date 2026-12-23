@@ -6,7 +6,9 @@ if ! kind get clusters | grep -qx sre-lab; then
   k label namespace tickets laboratory=sre-lab
 fi
 lab
-docker build -t tickets:dev applications
+if [[ ${SKIP_BUILD:-0} != 1 ]]; then
+  docker build -t tickets:dev applications
+fi
 kind load docker-image tickets:dev --name sre-lab
 bash scripts/secret
 kubectl --context "$ctx" apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.8.0/components.yaml

@@ -12,7 +12,7 @@ jobs:
     - run: |
         image=ghcr.io/${GITHUB_REPOSITORY,,}/tickets:$GITHUB_SHA
         echo "IMAGE=$image" >> "$GITHUB_ENV"
-        docker build -t "$image" applications
+        docker build --pull --no-cache -t "$image" applications
     - uses: aquasecurity/trivy-action@v0.36.0
       with:
         image-ref: ${{ env.IMAGE }}

@@ -32,7 +32,7 @@ def service(name, image, path, args, ports):
 
 
 add("ServiceAccount", "responder")
-service("responder", "python:3.13.11-slim", "observability/alertmanager/receiver.py",
+service("responder", "python:3.13.18-slim-trixie", "observability/alertmanager/receiver.py",
         ["python", "/config/config.yaml"], [8080])
 if os.getenv("TRACE", "1") == "1":
     service("tempo", "grafana/tempo:2.8.1", "observability/opentelemetry/tempo.yaml",
