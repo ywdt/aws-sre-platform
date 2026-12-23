@@ -1,0 +1,64 @@
+name: verify
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.6-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["127.0.0.1:5432:5432"]
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+    - run: |
+        pip install ruff==0.12.5 -r applications/requirements.txt
+        ruff check applications tests
+        make test
+        PYTHONPATH=applications PGHOST=127.0.0.1 PGUSER=postgres python tests/postgres.py
+    - uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: 1.12.2
+    - run: |
+        terraform fmt -check -recursive terraform
+        terraform -chdir=terraform/environments/aws init -backend=false
+        terraform -chdir=terraform/environments/aws validate
+    - uses: aquasecurity/trivy-action@0.33.1
+      with:
+        scan-type: fs
+        scanners: secret,misconfig
+        severity: HIGH,CRITICAL
+        exit-code: '1'
+    - uses: azure/setup-helm@v4
+      with:
+        version: v3.18.4
+    - run: |
+        go install github.com/yannh/kubeconform/cmd/kubeconform@v0.7.0
+        for values in kubernetes/*/values.yaml; do
+          helm lint helm/tickets -f "$values"
+          helm template tickets helm/tickets -f "$values" | ~/go/bin/kubeconform -strict -skip ServiceMonitor -summary
+        done
+        docker run --rm -v "$PWD/observability/prometheus:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.5.0 test rules test.yml
+        docker build -t tickets:dev applications
+    - uses: aquasecurity/trivy-action@0.33.1
+      with:
+        image-ref: tickets:dev
+        severity: HIGH,CRITICAL
+        ignore-unfixed: true
+        exit-code: '1'
+    - run: |
+        go install sigs.k8s.io/kind@v0.29.0
+        export PATH="$(go env GOPATH)/bin:$PATH"
+        FULL=0 make local-up
+        make smoke-test
+        make backup
+        make restore

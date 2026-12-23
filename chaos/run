@@ -1,0 +1,55 @@
+source scripts/lab
+lab
+fault=${FAULT:-pod}
+[[ ${ALLOW_CHAOS:-} == sre-lab ]] || { echo "Set ALLOW_CHAOS=sre-lab"; exit 1; }
+[[ $(k get applications.argoproj.io -A -o name 2>/dev/null | grep -c /tickets || true) == 0 ]] || exit 1
+for d in deploy/api deploy/worker sts/db; do k rollout status "$d" --timeout=60s; done
+[[ $(k get sts db -o jsonpath='{.status.readyReplicas}') == 1 ]]
+out=.artifacts/chaos-$(date +%s).log
+stamp(){ echo "$(date +%s) $*" | tee -a "$out"; }
+cleanup(){
+  case "$fault" in
+    drain) k uncordon "$node" ;;
+    database) k scale sts/db --replicas=1 ;;
+    invalid) k set image deploy/api api="$old" ;;
+    latency|cpu|memory) k delete pod lab-pressure --ignore-not-found --wait=false ;;
+  esac
+}
+trap 'exit 130' INT TERM
+stamp inject "$fault"
+case "$fault" in
+  pod) k delete pod "$(k get pods -l app=api -o jsonpath='{.items[0].metadata.name}')" --wait=false ;;
+  crash) k exec deploy/api -c api -- python -c 'import os; os.kill(1,9)' || true ;;
+  database|invalid)
+    old=$(k get deploy api -o jsonpath='{.spec.template.spec.containers[0].image}')
+    trap cleanup EXIT
+    if [[ $fault == database ]]; then k scale sts/db --replicas=0; sleep 110
+    else k set image deploy/api api=invalid.invalid/tickets:missing; sleep 30; fi ;;
+  drain)
+    dbnode=$(k get pod db-0 -o jsonpath='{.spec.nodeName}')
+    node=$(k get nodes '!node-role.kubernetes.io/control-plane' -o custom-columns=N:.metadata.name --no-headers | grep -vx "$dbnode" | head -1)
+    [[ -n $node ]]
+    trap cleanup EXIT
+    k drain "$node" --ignore-daemonsets --pod-selector=app=api --timeout=60s
+    sleep 15 ;;
+  spike) MODE=spike make load-test ;;
+  cpu|memory|latency)
+    trap cleanup EXIT
+    case "$fault" in
+      cpu) code='while True: pass' ;;
+      memory) code='import time; a=bytearray(70*1024**2); time.sleep(30)' ;;
+      latency) code=$(cat chaos/latency.py) ;;
+    esac
+    k run lab-pressure --restart=Never --image=tickets:dev --dry-run=client -o json --command -- python -c "$code" |
+      python3 -c 'import json,sys;p=json.load(sys.stdin);s=p["spec"];s["activeDeadlineSeconds"]=35;s["automountServiceAccountToken"]=False;s["containers"][0]["resources"]={"limits":{"cpu":"300m","memory":"96Mi"}};print(json.dumps(p))' | k create -f -
+    sleep 20
+    k logs lab-pressure | tee -a "$out"
+    k top pod lab-pressure >> "$out" || true ;;
+  *) exit 2 ;;
+esac
+stamp mitigation
+cleanup
+trap - EXIT
+for d in sts/db deploy/api deploy/worker; do k rollout status "$d" --timeout=180s; done
+make smoke-test
+stamp recovered

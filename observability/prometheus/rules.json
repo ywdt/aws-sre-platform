@@ -1,0 +1,334 @@
+{
+  "groups": [
+    {
+      "name": "tickets",
+      "interval": "30s",
+      "rules": [
+        {
+          "record": "sli:good5m",
+          "expr": "sum(increase(ticket_requests_total{namespace=\"tickets\",result=\"good\"}[5m])) / (sum(increase(ticket_requests_total{namespace=\"tickets\",}[5m])) > 0)",
+          "labels": {
+            "objective": "availability"
+          }
+        },
+        {
+          "record": "slo:burn5m",
+          "labels": {
+            "objective": "availability"
+          },
+          "expr": "(1 - sli:good5m{objective=\"availability\"}) / (1 - 0.999)"
+        },
+        {
+          "record": "sli:good30m",
+          "expr": "sum(increase(ticket_requests_total{namespace=\"tickets\",result=\"good\"}[30m])) / (sum(increase(ticket_requests_total{namespace=\"tickets\",}[30m])) > 0)",
+          "labels": {
+            "objective": "availability"
+          }
+        },
+        {
+          "record": "slo:burn30m",
+          "labels": {
+            "objective": "availability"
+          },
+          "expr": "(1 - sli:good30m{objective=\"availability\"}) / (1 - 0.999)"
+        },
+        {
+          "record": "sli:good1h",
+          "expr": "sum(increase(ticket_requests_total{namespace=\"tickets\",result=\"good\"}[1h])) / (sum(increase(ticket_requests_total{namespace=\"tickets\",}[1h])) > 0)",
+          "labels": {
+            "objective": "availability"
+          }
+        },
+        {
+          "record": "slo:burn1h",
+          "labels": {
+            "objective": "availability"
+          },
+          "expr": "(1 - sli:good1h{objective=\"availability\"}) / (1 - 0.999)"
+        },
+        {
+          "record": "sli:good6h",
+          "expr": "sum(increase(ticket_requests_total{namespace=\"tickets\",result=\"good\"}[6h])) / (sum(increase(ticket_requests_total{namespace=\"tickets\",}[6h])) > 0)",
+          "labels": {
+            "objective": "availability"
+          }
+        },
+        {
+          "record": "slo:burn6h",
+          "labels": {
+            "objective": "availability"
+          },
+          "expr": "(1 - sli:good6h{objective=\"availability\"}) / (1 - 0.999)"
+        },
+        {
+          "record": "sli:good30d",
+          "expr": "sum(increase(ticket_requests_total{namespace=\"tickets\",result=\"good\"}[30d])) / (sum(increase(ticket_requests_total{namespace=\"tickets\",}[30d])) > 0)",
+          "labels": {
+            "objective": "availability"
+          }
+        },
+        {
+          "record": "slo:burn30d",
+          "labels": {
+            "objective": "availability"
+          },
+          "expr": "(1 - sli:good30d{objective=\"availability\"}) / (1 - 0.999)"
+        },
+        {
+          "record": "sli:good5m",
+          "expr": "sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"0.3\"}[5m])) / (sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"+Inf\"}[5m])) > 0)",
+          "labels": {
+            "objective": "p95"
+          }
+        },
+        {
+          "record": "slo:burn5m",
+          "labels": {
+            "objective": "p95"
+          },
+          "expr": "(1 - sli:good5m{objective=\"p95\"}) / (1 - 0.95)"
+        },
+        {
+          "record": "sli:good30m",
+          "expr": "sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"0.3\"}[30m])) / (sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"+Inf\"}[30m])) > 0)",
+          "labels": {
+            "objective": "p95"
+          }
+        },
+        {
+          "record": "slo:burn30m",
+          "labels": {
+            "objective": "p95"
+          },
+          "expr": "(1 - sli:good30m{objective=\"p95\"}) / (1 - 0.95)"
+        },
+        {
+          "record": "sli:good1h",
+          "expr": "sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"0.3\"}[1h])) / (sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"+Inf\"}[1h])) > 0)",
+          "labels": {
+            "objective": "p95"
+          }
+        },
+        {
+          "record": "slo:burn1h",
+          "labels": {
+            "objective": "p95"
+          },
+          "expr": "(1 - sli:good1h{objective=\"p95\"}) / (1 - 0.95)"
+        },
+        {
+          "record": "sli:good6h",
+          "expr": "sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"0.3\"}[6h])) / (sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"+Inf\"}[6h])) > 0)",
+          "labels": {
+            "objective": "p95"
+          }
+        },
+        {
+          "record": "slo:burn6h",
+          "labels": {
+            "objective": "p95"
+          },
+          "expr": "(1 - sli:good6h{objective=\"p95\"}) / (1 - 0.95)"
+        },
+        {
+          "record": "sli:good30d",
+          "expr": "sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"0.3\"}[30d])) / (sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"+Inf\"}[30d])) > 0)",
+          "labels": {
+            "objective": "p95"
+          }
+        },
+        {
+          "record": "slo:burn30d",
+          "labels": {
+            "objective": "p95"
+          },
+          "expr": "(1 - sli:good30d{objective=\"p95\"}) / (1 - 0.95)"
+        },
+        {
+          "record": "sli:good5m",
+          "expr": "sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"1.0\"}[5m])) / (sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"+Inf\"}[5m])) > 0)",
+          "labels": {
+            "objective": "p99"
+          }
+        },
+        {
+          "record": "slo:burn5m",
+          "labels": {
+            "objective": "p99"
+          },
+          "expr": "(1 - sli:good5m{objective=\"p99\"}) / (1 - 0.99)"
+        },
+        {
+          "record": "sli:good30m",
+          "expr": "sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"1.0\"}[30m])) / (sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"+Inf\"}[30m])) > 0)",
+          "labels": {
+            "objective": "p99"
+          }
+        },
+        {
+          "record": "slo:burn30m",
+          "labels": {
+            "objective": "p99"
+          },
+          "expr": "(1 - sli:good30m{objective=\"p99\"}) / (1 - 0.99)"
+        },
+        {
+          "record": "sli:good1h",
+          "expr": "sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"1.0\"}[1h])) / (sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"+Inf\"}[1h])) > 0)",
+          "labels": {
+            "objective": "p99"
+          }
+        },
+        {
+          "record": "slo:burn1h",
+          "labels": {
+            "objective": "p99"
+          },
+          "expr": "(1 - sli:good1h{objective=\"p99\"}) / (1 - 0.99)"
+        },
+        {
+          "record": "sli:good6h",
+          "expr": "sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"1.0\"}[6h])) / (sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"+Inf\"}[6h])) > 0)",
+          "labels": {
+            "objective": "p99"
+          }
+        },
+        {
+          "record": "slo:burn6h",
+          "labels": {
+            "objective": "p99"
+          },
+          "expr": "(1 - sli:good6h{objective=\"p99\"}) / (1 - 0.99)"
+        },
+        {
+          "record": "sli:good30d",
+          "expr": "sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"1.0\"}[30d])) / (sum(increase(ticket_http_seconds_bucket{namespace=\"tickets\",le=\"+Inf\"}[30d])) > 0)",
+          "labels": {
+            "objective": "p99"
+          }
+        },
+        {
+          "record": "slo:burn30d",
+          "labels": {
+            "objective": "p99"
+          },
+          "expr": "(1 - sli:good30d{objective=\"p99\"}) / (1 - 0.99)"
+        },
+        {
+          "record": "sli:good5m",
+          "expr": "sum(increase(ticket_jobs_total{namespace=\"tickets\",result=\"good\"}[5m])) / (sum(increase(ticket_jobs_total{namespace=\"tickets\",}[5m])) > 0)",
+          "labels": {
+            "objective": "jobs"
+          }
+        },
+        {
+          "record": "slo:burn5m",
+          "labels": {
+            "objective": "jobs"
+          },
+          "expr": "(1 - sli:good5m{objective=\"jobs\"}) / (1 - 0.995)"
+        },
+        {
+          "record": "sli:good30m",
+          "expr": "sum(increase(ticket_jobs_total{namespace=\"tickets\",result=\"good\"}[30m])) / (sum(increase(ticket_jobs_total{namespace=\"tickets\",}[30m])) > 0)",
+          "labels": {
+            "objective": "jobs"
+          }
+        },
+        {
+          "record": "slo:burn30m",
+          "labels": {
+            "objective": "jobs"
+          },
+          "expr": "(1 - sli:good30m{objective=\"jobs\"}) / (1 - 0.995)"
+        },
+        {
+          "record": "sli:good1h",
+          "expr": "sum(increase(ticket_jobs_total{namespace=\"tickets\",result=\"good\"}[1h])) / (sum(increase(ticket_jobs_total{namespace=\"tickets\",}[1h])) > 0)",
+          "labels": {
+            "objective": "jobs"
+          }
+        },
+        {
+          "record": "slo:burn1h",
+          "labels": {
+            "objective": "jobs"
+          },
+          "expr": "(1 - sli:good1h{objective=\"jobs\"}) / (1 - 0.995)"
+        },
+        {
+          "record": "sli:good6h",
+          "expr": "sum(increase(ticket_jobs_total{namespace=\"tickets\",result=\"good\"}[6h])) / (sum(increase(ticket_jobs_total{namespace=\"tickets\",}[6h])) > 0)",
+          "labels": {
+            "objective": "jobs"
+          }
+        },
+        {
+          "record": "slo:burn6h",
+          "labels": {
+            "objective": "jobs"
+          },
+          "expr": "(1 - sli:good6h{objective=\"jobs\"}) / (1 - 0.995)"
+        },
+        {
+          "record": "sli:good30d",
+          "expr": "sum(increase(ticket_jobs_total{namespace=\"tickets\",result=\"good\"}[30d])) / (sum(increase(ticket_jobs_total{namespace=\"tickets\",}[30d])) > 0)",
+          "labels": {
+            "objective": "jobs"
+          }
+        },
+        {
+          "record": "slo:burn30d",
+          "labels": {
+            "objective": "jobs"
+          },
+          "expr": "(1 - sli:good30d{objective=\"jobs\"}) / (1 - 0.995)"
+        },
+        {
+          "record": "slo:remaining",
+          "expr": "1 - slo:burn30d"
+        },
+        {
+          "alert": "FastBurn",
+          "expr": "slo:burn1h > 14.4 and slo:burn5m > 14.4",
+          "labels": {
+            "severity": "critical"
+          },
+          "for": "1m"
+        },
+        {
+          "alert": "SlowBurn",
+          "expr": "slo:burn6h > 6 and slo:burn30m > 6",
+          "labels": {
+            "severity": "warning"
+          },
+          "for": "5m"
+        },
+        {
+          "alert": "TelemetryMissing",
+          "expr": "absent(up{namespace=\"tickets\",service=\"api\"} == 1)",
+          "labels": {
+            "severity": "critical"
+          },
+          "for": "1m"
+        },
+        {
+          "alert": "DatabaseUnavailable",
+          "expr": "kube_statefulset_status_replicas_ready{namespace=\"tickets\",statefulset=\"db\"} < 1",
+          "labels": {
+            "severity": "critical"
+          },
+          "for": "30s"
+        },
+        {
+          "alert": "QueueStalled",
+          "expr": "min_over_time(queue_depth[5m]) > 0 and on() sum(increase(ticket_jobs_total[5m])) == 0",
+          "labels": {
+            "severity": "warning"
+          },
+          "for": "1m"
+        }
+      ]
+    }
+  ]
+}

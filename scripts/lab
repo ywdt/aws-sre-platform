@@ -1,0 +1,22 @@
+set -euo pipefail
+ctx=kind-sre-lab
+k(){ kubectl --context "$ctx" -n tickets "$@"; }
+h(){ helm --kube-context "$ctx" "$@"; }
+lab(){
+  [[ $(kubectl config current-context) == "$ctx" &&
+     $(k get ns tickets -o jsonpath='{.metadata.labels.laboratory}') == sre-lab &&
+     $(k get node sre-lab-control-plane -o name) == node/sre-lab-control-plane ]] || {
+       echo "Select the designated kind-sre-lab context" >&2; exit 1; }
+}
+forward(){
+  k port-forward svc/api 18080:8080 >.artifacts/forward.log 2>&1 &
+  pf=$!
+  trap 'kill "$pf" 2>/dev/null || true' EXIT
+  for i in {1..30}; do
+    kill -0 "$pf" || return 1
+    if grep -q 'Forwarding from 127' .artifacts/forward.log; then return; fi
+    sleep 1
+  done
+  return 1
+}
+mkdir -p .artifacts

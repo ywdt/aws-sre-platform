@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+source scripts/lab
+lab
+: "${BUCKET:?}" "${ACCOUNT:?}" "${AWS_REGION:?}"
+[[ ${CONFIRM:-} == "upload/$ACCOUNT/$AWS_REGION/$BUCKET" ]]
+[[ $(aws sts get-caller-identity --query Account --output text) == "$ACCOUNT" ]]
+region=$(aws s3api get-bucket-location --bucket "$BUCKET" --expected-bucket-owner "$ACCOUNT" --query LocationConstraint --output text)
+[[ $region == "$AWS_REGION" || ( $region == None && $AWS_REGION == us-east-1 ) ]]
+aws s3api get-public-access-block --bucket "$BUCKET" | python3 -c 'import sys,json;assert all(json.load(sys.stdin)["PublicAccessBlockConfiguration"].values())'
+aws s3api get-bucket-lifecycle-configuration --bucket "$BUCKET" | python3 -c 'import sys,json;assert any(r["Status"]=="Enabled" and "Expiration" in r and "NoncurrentVersionExpiration" in r and r.get("Filter",{}) in ({},{"Prefix":""},{"Prefix":"tickets/"}) for r in json.load(sys.stdin)["Rules"])'
+shasum -a 256 -c .artifacts/tickets.dump.sha256
+aws s3api put-object --bucket "$BUCKET" --expected-bucket-owner "$ACCOUNT" --key "tickets/$(date +%s).dump" --body .artifacts/tickets.dump --server-side-encryption AES256 --checksum-algorithm SHA256 --tagging "Project=aws-sre-platform&Environment=aws&Owner=$ACCOUNT&Expires=$(date -u +%Y-%m-%d)-lifecycle"

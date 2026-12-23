@@ -1,0 +1,56 @@
+source scripts/lab
+lab
+mode=${MODE:-baseline}
+case "$mode" in baseline|smoke|load|stress|spike|endurance) ;; *) exit 2;; esac
+out=.artifacts/$(date -u +%Y%m%dT%H%M%SZ)-$mode
+k get deploy api -o json > "$out.config"
+name="load-$(date +%s)-$$"
+k create configmap "$name" --from-file=performance/k6/tickets.js
+cleanup(){
+  if [[ -n ${sampler:-} ]]; then kill "$sampler" 2>/dev/null || true; fi
+  k delete pod "$name" --ignore-not-found --wait=false
+  k delete configmap "$name" --ignore-not-found
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+duration=${SECONDS_TEST:-900}
+[[ $duration =~ ^[0-9]{1,4}$ ]] || exit 2
+k create -f - <<YAML
+apiVersion: v1
+kind: Pod
+metadata: {name: $name}
+spec:
+  activeDeadlineSeconds: 7500
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  volumes:
+  - name: script
+    configMap: {name: $name}
+  containers:
+  - name: k6
+    image: grafana/k6:1.1.0
+    args: [run, --quiet, /script/tickets.js]
+    env:
+    - {name: MODE, value: "$mode"}
+    - {name: SECONDS_TEST, value: "$duration"}
+    resources:
+      requests: {cpu: 100m, memory: 64Mi}
+      limits: {cpu: "1", memory: 384Mi}
+    volumeMounts: [{name: script, mountPath: /script}]
+YAML
+(
+  while true; do
+    date -u
+    k get hpa
+    k top pods || true
+    sleep 10
+  done
+) > "$out.resources" &
+sampler=$!
+k wait --for=condition=Ready "pod/$name" --timeout=120s
+k logs -f "$name" | tee "$out.log"
+sed -n 's/^K6RESULT //p' "$out.log" > "$out.json"
+test -s "$out.json" || { rm -f "$out.json"; echo "No k6 result, see $out.log"; exit 1; }
+python3 performance/report.py .artifacts/*-*.json > .artifacts/comparison.md
+cat .artifacts/comparison.md
+k wait --for=jsonpath='{.status.phase}'=Succeeded "pod/$name" --timeout=10s

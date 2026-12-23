@@ -1,0 +1,32 @@
+rule_files: [rules.json]
+evaluation_interval: 30s
+tests:
+- interval: 30s
+  input_series:
+  - series: 'ticket_requests_total{namespace="tickets",result="good"}'
+    values: '0+98x130'
+  - series: 'ticket_requests_total{namespace="tickets",result="bad"}'
+    values: '0+2x130'
+  alert_rule_test:
+  - eval_time: 61m
+    alertname: FastBurn
+    exp_alerts:
+    - exp_labels: {severity: critical, objective: availability}
+- interval: 30s
+  input_series:
+  - series: 'ticket_requests_total{namespace="tickets",result="good"}'
+    values: '0+10x20'
+  promql_expr_test:
+  - expr: sli:good5m
+    eval_time: 5m
+    exp_samples:
+    - labels: 'sli:good5m{objective="availability"}'
+      value: 1
+- interval: 30s
+  input_series:
+  - series: 'ticket_requests_total{namespace="tickets",result="good"}'
+    values: '0+0x20'
+  promql_expr_test:
+  - expr: sli:good5m
+    eval_time: 5m
+    exp_samples: []

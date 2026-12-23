@@ -1,0 +1,66 @@
+{{ if gt (int .Values.max) 1 }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: api}
+spec:
+  scaleTargetRef:
+    apiVersion: {{ if .Values.canary }}argoproj.io/v1alpha1{{ else }}apps/v1{{ end }}
+    kind: {{ if .Values.canary }}Rollout{{ else }}Deployment{{ end }}
+    name: api
+  minReplicas: {{ .Values.replicas }}
+  maxReplicas: {{ .Values.max }}
+  metrics:
+  - type: Resource
+    resource: {name: cpu, target: {type: Utilization, averageUtilization: 65}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: api}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: api}}
+{{ end }}
+{{ if .Values.policy }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: isolate-db}
+spec:
+  podSelector: {matchLabels: {app: db}}
+  ingress:
+  - from:
+    - podSelector: {matchExpressions: [{key: app, operator: In, values: [api, worker, backup]}]}
+    ports: [{port: 5432}]
+{{ end }}
+{{ if .Values.ingress }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: box}
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: tickets.internal
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend: {service: {name: api, port: {number: 8080}}}
+{{ end }}
+{{ if .Values.monitor }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: tickets, labels: {release: mon}}
+spec:
+  selector: {matchLabels: {metrics: tickets}}
+  endpoints: [{port: http, interval: 15s}]
+{{ end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: responder}
+rules:
+- apiGroups: [""]
+  resources: [pods, pods/log, events, services]
+  verbs: [get, list, watch]

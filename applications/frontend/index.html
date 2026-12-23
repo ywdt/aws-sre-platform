@@ -1,0 +1,30 @@
+<!doctype html><meta charset=utf-8><title>Box Office</title>
+<style>body{margin:10vh auto;max-width:34rem;background:#16232d;color:ivory;font:20px system-ui}button{display:block;padding:1rem;margin:1rem 0;background:#acebd3;border:none;border-radius:5px}</style>
+<h1>Box Office</h1><main></main><output></output>
+<script>
+const out=document.querySelector('output')
+async function api(path,options){
+ const res=await fetch('/api/'+path,options)
+ if(!res.ok)throw Error('Request failed '+res.status)
+ return res.json()
+}
+async function reserve(button,id){
+ button.disabled=true
+ try{
+  button.dataset.key ||= crypto.randomUUID()
+  const job=await api('reservations/'+id,{method:'POST',headers:{'Idempotency-Key':button.dataset.key}})
+  for(let i=0;i<30;i++){
+   const {state}=await api('status/'+job.id)
+   out.textContent=state
+   if(state!=='pending'){delete button.dataset.key;return}
+   await new Promise(r=>setTimeout(r,500))
+  }
+ }catch(e){out.textContent=e.message}finally{button.disabled=false}
+}
+api('tickets').then(items=>items.forEach(t=>{
+ const b=document.createElement('button')
+ b.textContent='Reserve · '+t.title+' · '+t.stock+' left'
+ b.onclick=()=>reserve(b,t.id)
+ document.querySelector('main').append(b)
+})).catch(e=>out.textContent=e.message)
+</script>

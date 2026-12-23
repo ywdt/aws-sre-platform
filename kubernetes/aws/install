@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Run as root inside an approved SSM session with a reviewed checkout and Helm.
+set -euo pipefail
+export PATH=/usr/local/bin:$PATH KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+: "${ACCOUNT:?}" "${AWS_REGION:?}" "${INSTANCE:?}" "${IMAGE:?}"
+[[ $IMAGE =~ ^ghcr.io/[a-z0-9._/-]+:[a-f0-9]{40}$ ]]
+token=$(curl -fsS -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token)
+identity=$(curl -fsS -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/dynamic/instance-identity/document)
+echo "$identity" | python3 -c 'import sys,json,os;d=json.load(sys.stdin);sys.exit([d[k] for k in ("accountId","region","instanceId")] != [os.environ[k] for k in ("ACCOUNT","AWS_REGION","INSTANCE")])'
+[[ $(kubectl config current-context) == default && ${CONFIRM:-} == "install/$INSTANCE/default" ]]
+kubectl create ns tickets --dry-run=client -o yaml | kubectl apply -f -
+bash scripts/secret
+if [[ ${EXTENDED:-0} == 1 ]]; then
+  export AWS_INSTALL_VERIFIED=yes GRAFANA=${GRAFANA:-false} TRACE=${TRACE:-0} ARGO=${ARGO:-0} RETENTION=${RETENTION:-3h}
+  bash scripts/monitor
+  EXTRA="--set monitor=true,tracing=$(if [[ $TRACE == 1 ]]; then echo true; else echo false; fi)"
+  METRICS=0
+fi
+helm upgrade --install tickets helm/tickets -f kubernetes/aws/values.yaml -n tickets ${EXTRA:-} --set-string image="$IMAGE" --wait --timeout 7m
+if [[ ${METRICS:-1} == 1 ]]; then
+  kubectl -n tickets create configmap rules --from-file=observability/prometheus/rules.json --dry-run=client -o yaml | kubectl apply -f -
+  kubectl -n tickets apply -f kubernetes/aws/metrics.yaml
+  kubectl -n tickets rollout status deployment/slim --timeout=120s
+fi

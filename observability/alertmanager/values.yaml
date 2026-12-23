@@ -1,0 +1,30 @@
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 150m, memory: 384Mi}
+grafana:
+  sidecar:
+    dashboards:
+      searchNamespace: monitoring
+alertmanager:
+  config:
+    route:
+      receiver: ticket
+      group_by: [alertname, namespace]
+      group_wait: 30s
+      group_interval: 1m
+      repeat_interval: 3h
+      routes:
+      - receiver: page
+        matchers: ['severity="critical"']
+        group_wait: 5s
+        repeat_interval: 15m
+    receivers:
+    - name: ticket
+      webhook_configs: [{url: 'http://responder:8080/ticket', send_resolved: true}]
+    - name: page
+      webhook_configs: [{url: 'http://responder:8080/page', send_resolved: true}]
+    - name: 'null'

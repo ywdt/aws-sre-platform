@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source scripts/lab
+case "$1" in
+local-up) bash scripts/up ;;
+local-down) lab; [[ ${DELETE_LAB:-} == sre-lab ]] || { echo "Set DELETE_LAB=sre-lab to discard local volumes"; exit 1; }; kind delete cluster --name sre-lab ;;
+smoke-test) lab; forward; python3 scripts/smoke.py ;;
+load-test) lab; bash performance/run ;;
+chaos-test) lab; bash chaos/run ;;
+backup|restore) lab; bash backup/run "$1" ;;
+aws-cost-estimate) python3 finops/estimate.py ;;
+aws-*) bash scripts/aws "${1#aws-}" ;;
+prerequisites)
+  missing=0
+  for tool in docker kind kubectl helm python3 openssl; do
+    command -v "$tool" || { echo "Missing $tool" >&2; missing=1; }
+  done
+  test "$missing" = 0 && docker info >/dev/null || exit 1 ;;
+*) echo "Unknown operation $1" >&2; exit 2 ;;
+esac

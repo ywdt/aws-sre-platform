@@ -1,0 +1,20 @@
+source scripts/lab
+umask 077
+file=.artifacts/tickets.dump
+if [[ $1 == backup ]]; then
+  temp=$(mktemp .artifacts/dump.XXXXXX)
+  trap 'rm -f "$temp"' EXIT
+  k exec db-0 -- pg_dump -U postgres -Fc tickets > "$temp"
+  k exec -i db-0 -- pg_restore -f /dev/null < "$temp"
+  mv "$temp" "$file"
+  shasum -a 256 "$file" > "$file.sha256"
+else
+  shasum -a 256 -c "$file.sha256"
+  start=$(date +%s)
+  target="drill_${start}_$$"
+  k exec db-0 -- createdb -U postgres -O tickets "$target"
+  trap 'k exec db-0 -- dropdb -U postgres "$target"' EXIT
+  k exec -i db-0 -- pg_restore -U postgres --exit-on-error --single-transaction -d "$target" < "$file"
+  k exec db-0 -- psql -U postgres -d "$target" -Atc "SELECT count(*)=2 AND bool_and(stock >= 0 AND stock + (SELECT count(*) FROM reservations r WHERE r.ticket=t.id AND state='confirmed') = CASE t.id WHEN 1 THEN 100 ELSE 80 END) FROM tickets t" | grep -qx t
+  echo "Verified $target in $(($(date +%s)-start)) seconds" | tee -a .artifacts/restore.log
+fi

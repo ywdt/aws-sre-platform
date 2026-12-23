@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+source scripts/lab
+lab
+[[ ${REPO:-} =~ ^https://github.com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]] || exit 2
+kubectl --context "$ctx" apply -f - <<YAML
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: tickets, namespace: argocd}
+spec:
+  project: default
+  source:
+    repoURL: $REPO
+    targetRevision: main
+    path: helm/tickets
+    helm:
+      valueFiles: [../../kubernetes/local/values.yaml, ../../gitops/release.yaml]
+  destination: {server: https://kubernetes.default.svc, namespace: tickets}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+YAML

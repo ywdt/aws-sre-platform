@@ -1,0 +1,22 @@
+source scripts/lab
+make prerequisites
+if ! kind get clusters | grep -qx sre-lab; then
+  kind create cluster --name sre-lab --config kubernetes/local/kind.yaml
+  k create namespace tickets
+  k label namespace tickets laboratory=sre-lab
+fi
+lab
+docker build -t tickets:dev applications
+kind load docker-image tickets:dev --name sre-lab
+bash scripts/secret
+kubectl --context "$ctx" apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.8.0/components.yaml
+kubectl --context "$ctx" -n kube-system patch deployment metrics-server --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+if [[ ${FULL:-1} == 1 ]]; then
+  bash scripts/monitor
+  monitor=true
+else
+  monitor=false
+fi
+h upgrade --install tickets helm/tickets -n tickets -f kubernetes/local/values.yaml --set monitor=$monitor,tracing=$(if [[ $monitor == true && ${TRACE:-1} == 1 ]]; then echo true; else echo false; fi) --wait --timeout 7m
+k rollout restart deploy/api deploy/worker
+for d in api worker; do k rollout status deploy/$d --timeout=180s; done

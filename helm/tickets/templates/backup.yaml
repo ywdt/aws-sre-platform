@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: archives}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: archive}
+spec:
+  schedule: "15 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 600
+      template:
+        metadata: {labels: {app: backup}}
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext: {runAsUser: 70, runAsGroup: 70, fsGroup: 70, seccompProfile: {type: RuntimeDefault}}
+          containers:
+          - name: dump
+            image: {{ .Values.postgres }}
+            securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+            envFrom: [{configMapRef: {name: connection}}]
+            env:
+            - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: credentials, key: password}}}
+            command: [sh, -ec]
+            args:
+            - |
+              umask 077
+              file=/archives/$(date -u +%Y%m%d%H%M%S).dump
+              pg_dump -Fc -f "$file.tmp"
+              pg_restore -f /dev/null "$file.tmp"
+              mv "$file.tmp" "$file"
+              sha256sum "$file" > "$file.sha256"
+              find /archives -type f -mtime +2 -delete
+            resources:
+              requests: {cpu: 30m, memory: 32Mi}
+              limits: {cpu: 250m, memory: 128Mi}
+            volumeMounts: [{name: archives, mountPath: /archives}]
+          volumes:
+          - name: archives
+            persistentVolumeClaim: {claimName: archives}

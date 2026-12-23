@@ -1,0 +1,40 @@
+set -euo pipefail
+umask 077
+action=$1
+: "${AWS_REGION:?specify region}" "${ACCOUNT:?specify expected account}" "${TF_VAR_owner:?owner}" "${TF_VAR_expires:?RFC3339}"
+export TF_VAR_region=$AWS_REGION TF_VAR_account=$ACCOUNT AWS_DEFAULT_REGION=$AWS_REGION
+export TF_VAR_instance_type=${TF_VAR_instance_type:-t3.small}
+[[ $(aws sts get-caller-identity --query Account --output text) == "$ACCOUNT" ]]
+context=$(kubectl config current-context 2>/dev/null || echo none)
+echo "Account $ACCOUNT region $AWS_REGION local context $context"
+if [[ $action != plan ]]; then
+  expected="$action/$ACCOUNT/$AWS_REGION/$context"
+  [[ ${CONFIRM:-} == "$expected" ]] || { echo "Review plan and set CONFIRM=$expected"; exit 1; }
+fi
+cd terraform/environments/aws
+tf(){ terraform "$@"; }
+tf init -input=false
+if tf state list | grep -q '^module.node.aws_instance.lab$'; then
+  tf show -json | python3 -c 'import json,sys,os; r=json.load(sys.stdin)["values"]["root_module"]["child_modules"][0]["resources"]; arn=next(i["values"]["arn"] for i in r if i["type"]=="aws_instance");sys.exit(arn.split(":")[3:5]!=[os.environ["AWS_REGION"],os.environ["TF_VAR_account"]])'
+fi
+case "$action" in
+  plan|deploy)
+    aws ec2 describe-instance-types --instance-types "$TF_VAR_instance_type" --query 'InstanceTypes[].{Type:InstanceType,Eligible:FreeTierEligible}'
+    aws pricing get-products --region us-east-1 --service-code AmazonEC2 --filters "Type=TERM_MATCH,Field=regionCode,Value=$AWS_REGION" "Type=TERM_MATCH,Field=instanceType,Value=$TF_VAR_instance_type" Type=TERM_MATCH,Field=operatingSystem,Value=Linux Type=TERM_MATCH,Field=tenancy,Value=Shared Type=TERM_MATCH,Field=preInstalledSw,Value=NA Type=TERM_MATCH,Field=capacitystatus,Value=Used --output json | python3 -c 'import sys,json;p=json.load(sys.stdin)["PriceList"];print("USD/hour", [d["pricePerUnit"]["USD"] for item in p for t in json.loads(item)["terms"]["OnDemand"].values() for d in t["priceDimensions"].values()])'
+    [[ $action == plan || ${COST_REVIEWED:-} == yes ]] || exit 1
+    python3 -c 'import datetime as d,os,sys;end=d.datetime.fromisoformat(os.environ["TF_VAR_expires"].replace("Z","+00:00"));sys.exit(end<=d.datetime.now(d.timezone.utc))'
+    tf plan -input=false -out=review.tfplan
+    if [[ $action == deploy ]]; then
+      tf show -json review.tfplan | python3 -c 'import json,sys;sys.exit(any("delete" in r["change"]["actions"] for r in json.load(sys.stdin).get("resource_changes",[])))' || { echo "Refusing replacement or deletion during deploy"; exit 1; }
+      tf apply review.tfplan
+    fi ;;
+  destroy)
+    tf plan -destroy -input=false -out=review.tfplan
+    tf apply review.tfplan
+    test -z "$(tf state list)"
+    aws resourcegroupstaggingapi get-resources --tag-filters Key=Project,Values=aws-sre-platform --query 'ResourceTagMappingList[].ResourceARN'
+    for resource in volumes network-interfaces vpcs; do
+      aws ec2 "describe-$resource" --filters Name=tag:Project,Values=aws-sre-platform
+    done ;;
+  *) exit 2 ;;
+esac

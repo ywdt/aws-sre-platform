@@ -1,0 +1,1 @@
+Freeze discretionary releases at remaining <= 0 for any objective. Allow reviewed mitigation and urgent security fixes. At fast burn page and halt rollout. At slow burn assign investigation within one business day. Resume after recovery, positive budget and owner review of preventive work. Missing data blocks sign-off.

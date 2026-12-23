@@ -1,0 +1,45 @@
+name: approved infrastructure
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [plan, deploy, destroy]
+        required: true
+      confirmation:
+        type: string
+        required: true
+permissions:
+  contents: read
+  id-token: write
+concurrency: aws-lab
+jobs:
+  terraform:
+    if: github.ref == 'refs/heads/main'
+    environment: aws-reviewed
+    runs-on: ubuntu-24.04
+    env:
+      ACCOUNT: ${{ vars.ACCOUNT }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_VAR_owner: ${{ vars.OWNER }}
+      TF_VAR_expires: ${{ vars.EXPIRES }}
+      TF_VAR_email: ${{ secrets.BUDGET_EMAIL }}
+      CONFIRM: ${{ inputs.confirmation }}
+      COST_REVIEWED: ${{ vars.COST_REVIEWED }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: 1.12.2
+        terraform_wrapper: false
+    - uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ vars.ROLE_ARN }}
+        aws-region: ${{ vars.AWS_REGION }}
+    - env:
+        BUCKET: ${{ vars.STATE_BUCKET }}
+        ACTION: ${{ inputs.action }}
+      run: |
+        [[ "$BUCKET" =~ ^[a-z0-9.-]+$ ]]
+        sed "s/replace-with-private-versioned-bucket/$BUCKET/" terraform/environments/aws/backend.example > terraform/environments/aws/backend.local.tf
+        bash scripts/aws "$ACTION"

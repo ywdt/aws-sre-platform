@@ -1,0 +1,16 @@
+source scripts/lab
+if [[ ${KUBECONFIG:-} == /etc/rancher/k3s/k3s.yaml && ${AWS_INSTALL_VERIFIED:-} == yes ]]; then
+  ctx=default
+else
+  lab
+fi
+h upgrade --install mon kube-prometheus-stack --repo https://prometheus-community.github.io/helm-charts --version 75.15.1 -n monitoring --create-namespace -f observability/alertmanager/values.yaml --set grafana.enabled="${GRAFANA:-true}" --set prometheus.prometheusSpec.retention="${RETENTION:-2d}" --wait --timeout 10m
+m(){ kubectl --context "$ctx" -n monitoring "$@"; }
+python3 observability/components.py | m apply -f -
+k create rolebinding responder --role=responder --serviceaccount=monitoring:responder --dry-run=client -o yaml | k apply -f -
+m create configmap ticket-panels --from-file=observability/grafana/application.json --from-file=observability/grafana/infrastructure.json --from-file=observability/grafana/objectives.json --dry-run=client -o yaml | m apply -f -
+m label configmap ticket-panels grafana_dashboard=1 --overwrite
+python3 observability/prometheus/build.py | m apply -f -
+if [[ ${ARGO:-1} == 1 ]]; then
+  h upgrade --install argo argo-cd --repo https://argoproj.github.io/argo-helm --version 8.2.5 -n argocd --create-namespace --set dex.enabled=false --set notifications.enabled=false --wait
+fi

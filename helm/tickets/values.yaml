@@ -1,0 +1,13 @@
+image: tickets:dev
+postgres: postgres:17.6-alpine
+replicas: 2
+max: 5
+storage: 2Gi
+tracing: false
+canary: false
+policy: false
+monitor: true
+ingress: false
+resources:
+  requests: {cpu: 100m, memory: 96Mi}
+  limits: {cpu: 500m, memory: 192Mi}
