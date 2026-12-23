@@ -1,4 +1,5 @@
 """Render optional single-replica lab services as a Kubernetes List."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,7 +15,9 @@ def add(kind, name, api="v1", **kwargs):
 
 def service(name, image, path, args, ports):
     labels = dict(component=name)
-    add("ConfigMap", name, data={"config.yaml": Path(path).read_text()})
+    config = Path(path).read_text()
+    add("ConfigMap", name, data={"config.yaml": config})
+    metadata = dict(labels=labels)
     container = dict(name=name, image=image, args=args,
                      resources=dict(requests=dict(cpu="25m", memory="48Mi"),
                                     limits=dict(cpu="500m", memory="512Mi")),
@@ -23,8 +26,9 @@ def service(name, image, path, args, ports):
                 volumes=[dict(name="config", configMap=dict(name=name))])
     if name == "responder":
         spec["serviceAccountName"] = name
+        metadata["annotations"] = {"checksum/config": hashlib.sha256(config.encode()).hexdigest()}
     add("Deployment", name, "apps/v1", spec=dict(
-        selector=dict(matchLabels=labels), template=dict(metadata=dict(labels=labels), spec=spec)))
+        selector=dict(matchLabels=labels), template=dict(metadata=metadata, spec=spec)))
     add("Service", name, spec=dict(selector=labels,
                                    ports=[dict(name=f"port-{p}", port=p) for p in ports]))
     if name in ("tempo", "loki"):

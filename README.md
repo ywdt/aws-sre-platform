@@ -2,7 +2,7 @@
 
 A ticket reservation service for practicing reliability engineering. Follow one request from a browser through a transactional PostgreSQL queue, measure its effect on an error budget, then test what happens when the database disappears.
 
-**Offline checks** — Four unit tests and a SQLite transaction recovery drill passed.
+**Offline checks** — Eight unit tests, six synthetic Prometheus rule groups and a SQLite transaction recovery drill passed.
 
 **Local deployment** — The three-node Kind lab passed the reservation smoke test and PostgreSQL archive check with `FULL=0`. That run required a manually started archive job during installation. `make local-up` now starts a short Job during Helm installation and upgrades to bind the archive volume and check access as the backup user. Fresh installation with this change still needs live verification. See [the ledger](TASKS.md) for scan results and remaining checks. No cloud deployment is needed to work locally.
 
@@ -73,7 +73,7 @@ The lab cannot certify 30-day compliance with two days of retention. Empty traff
 ### Rehearse an incident
 
 1. Confirm smoke passes and backups are readable. Start kubectl -n monitoring logs -f deploy/responder.
-2. In a disposable full lab only run ALLOW_CHAOS=sre-lab bash tests/alert. It scales the database to zero for 110 seconds and checks for a new notification. Other experiments use ALLOW_CHAOS=sre-lab FAULT=pod make chaos-test.
+2. In a disposable full lab only run ALLOW_CHAOS=sre-lab bash tests/alert. It scales the database to zero for 110 seconds and checks for a new critical database page followed by a resolution with the same alert start time. Allow up to three minutes after workload recovery for notification delivery. Other experiments use ALLOW_CHAOS=sre-lab FAULT=pod make chaos-test.
 3. Capture first impact and acknowledgement manually. Preserve .artifacts and dashboard ranges. Check recovery with smoke, run the [incident calculator](sre/runbooks/README.md), and complete the [review](sre/postmortems/template.md). The lab receiver logs notifications without contacting anyone.
 4. Run make backup then make restore. Inspect .artifacts/restore.log and retain archives outside the cluster. The isolated drill leaves the application database intact.
 

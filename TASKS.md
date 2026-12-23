@@ -41,3 +41,8 @@ Performance runner revised to target the in-cluster Service. Synthetic report re
 
 - Offline verification — `make test` passed four unit tests. `make test-rules` passed six synthetic groups with promtool 3.5.0, including repeated worker failures, missing targets, partial API outages and recovery. CI uses the same Make target.
 - Pending live verification — Confirm service labels on scraped targets, controlled alert delivery and recovery in the designated Kind lab. No live alert or incident timing was measured here.
+
+## Responder verification follow-up
+
+- Offline verification — Eight tests passed with `make test`. Synthetic HTTP requests exercised both webhook routes, rejected malformed requests, checked label retention and verified delivery when a mocked pod lookup failed. The drill matcher rejected stale, unrelated and out-of-order notifications. Responder manifests rendered with optional tracing and logs enabled and disabled.
+- Pending live verification — In the designated disposable lab, verify Alertmanager delivery, pod diagnostics and paired firing and resolved database pages. No fault was injected for these checks.
