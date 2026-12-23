@@ -32,7 +32,7 @@ jobs:
         terraform fmt -check -recursive terraform
         terraform -chdir=terraform/environments/aws init -backend=false
         terraform -chdir=terraform/environments/aws validate
-    - uses: aquasecurity/trivy-action@0.33.1
+    - uses: aquasecurity/trivy-action@v0.36.0
       with:
         scan-type: fs
         scanners: secret,misconfig
@@ -49,7 +49,7 @@ jobs:
         done
         docker run --rm -v "$PWD/observability/prometheus:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.5.0 test rules test.yml
         docker build -t tickets:dev applications
-    - uses: aquasecurity/trivy-action@0.33.1
+    - uses: aquasecurity/trivy-action@v0.36.0
       with:
         image-ref: tickets:dev
         severity: HIGH,CRITICAL
