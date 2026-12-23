@@ -8,7 +8,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - run: |
         image=ghcr.io/${GITHUB_REPOSITORY,,}/tickets:$GITHUB_SHA
         echo "IMAGE=$image" >> "$GITHUB_ENV"

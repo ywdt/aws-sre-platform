@@ -46,6 +46,12 @@ variable "instance_type" {
   }
 }
 
+variable "https_cidrs" {
+  description = "Reviewed IPv4 destinations for HTTPS. Empty only for teardown."
+  type        = set(string)
+  default     = []
+}
+
 variable "email" {
   type    = string
   default = ""
@@ -71,6 +77,7 @@ locals {
 module "node" {
   source        = "../../modules/node"
   instance_type = var.instance_type
+  https_cidrs   = var.https_cidrs
   tags          = local.tags
   name          = "sre-lab-${var.region}"
 }

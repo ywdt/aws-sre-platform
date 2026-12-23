@@ -11,6 +11,18 @@ variable "instance_type" { type = string }
 variable "name" { type = string }
 variable "tags" { type = map(string) }
 
+variable "https_cidrs" {
+  type     = set(string)
+  nullable = false
+  validation {
+    condition = length(var.https_cidrs) <= 60 && alltrue([
+      for cidr in var.https_cidrs :
+      try(cidrnetmask(cidr) != "" && cidrsubnet(cidr, 0, 0) == cidr && tonumber(split("/", cidr)[1]) >= 16, false)
+    ])
+    error_message = "Use at most 60 canonical IPv4 networks with prefixes /16 through /32."
+  }
+}
+
 data "aws_ssm_parameter" "ami" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 }
@@ -59,7 +71,13 @@ resource "aws_security_group" "lab" {
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = var.https_cidrs
+  }
+  lifecycle {
+    precondition {
+      condition     = length(var.https_cidrs) > 0
+      error_message = "Set TF_VAR_https_cidrs to reviewed SSM, bootstrap and image registry IPv4 destinations."
+    }
   }
 }
 

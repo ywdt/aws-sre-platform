@@ -20,7 +20,7 @@ spec:
       containers:
       - name: db
         image: {{ .Values.postgres }}
-        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
         args: ["-c", "shared_buffers=32MB", "-c", "max_connections=40"]
         env:
         - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: credentials, key: admin}}}
@@ -28,10 +28,16 @@ spec:
         resources:
           requests: {cpu: 100m, memory: 96Mi}
           limits: {cpu: 500m, memory: 256Mi}
-        volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+        volumeMounts:
+        - {name: data, mountPath: /var/lib/postgresql/data}
+        - {name: socket, mountPath: /var/run/postgresql}
+        - {name: tmp, mountPath: /tmp}
         startupProbe: {exec: {command: [pg_isready, -U, postgres]}, failureThreshold: 30, periodSeconds: 3}
         readinessProbe: {exec: {command: [pg_isready, -U, postgres]}}
         livenessProbe: {exec: {command: [pg_isready, -U, postgres]}, failureThreshold: 6}
+      volumes:
+      - {name: socket, emptyDir: {sizeLimit: 8Mi}}
+      - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
   volumeClaimTemplates:
   - metadata: {name: data}
     spec:

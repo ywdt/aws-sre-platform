@@ -21,18 +21,19 @@ jobs:
     env:
       ACCOUNT: ${{ vars.ACCOUNT }}
       AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_VAR_https_cidrs: ${{ vars.HTTPS_CIDRS || '[]' }}
       TF_VAR_owner: ${{ vars.OWNER }}
       TF_VAR_expires: ${{ vars.EXPIRES }}
       TF_VAR_email: ${{ secrets.BUDGET_EMAIL }}
       CONFIRM: ${{ inputs.confirmation }}
       COST_REVIEWED: ${{ vars.COST_REVIEWED }}
     steps:
-    - uses: actions/checkout@v4
-    - uses: hashicorp/setup-terraform@v3
+    - uses: actions/checkout@v6
+    - uses: hashicorp/setup-terraform@v4
       with:
         terraform_version: 1.12.2
         terraform_wrapper: false
-    - uses: aws-actions/configure-aws-credentials@v4
+    - uses: aws-actions/configure-aws-credentials@v6
       with:
         role-to-assume: ${{ vars.ROLE_ARN }}
         aws-region: ${{ vars.AWS_REGION }}
