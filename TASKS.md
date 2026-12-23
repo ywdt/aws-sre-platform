@@ -14,13 +14,20 @@ Each row requires the listed evidence before live acceptance. See README for exe
 10. Recovery — restore an archive into isolation and time verification.
 11. Portfolio — reproduce from README and record only observed outcomes.
 Phases 1–2 implemented. Offline inventory and replay checks run with make test. PostgreSQL concurrency requires a fresh CI database.
-3. Helm, Kind and smoke implemented. make local-up blocked at prerequisites.
+3. See the local verification below for Helm, Kind and smoke results.
 4. Workflow YAML and GitOps shell parsed. CI, GHCR and sync pending.
 5. Three dashboards generated, optional service JSON parsed. No live scrape evidence.
 6. Generated rules and checked burn arithmetic. promtool unavailable.
-7. Scripts parsed. No cluster or k6. No measured throughput or recovery.
+7. Scripts parsed. No k6 run or measured throughput or recovery.
 8. Incident arithmetic passed synthetic test. Webhook delivery pending.
 9. Offline cost and missing-input refusal checked. Terraform missing. Account untouched.
 10. Backup scripts parsed. Restore blocked at lab guard. No live RPO/RTO measurements.
 11. README links, Bash and JS syntax, Python compilation, Go template rendering plus YAML parsing for both profiles, four offline unit tests passed. SQLite drill 0.735 ms. Git init denied by workspace. Network and missing runtimes block dependency, CI and live gates above.
 Performance runner revised to target the in-cluster Service. Synthetic report rendering and updated syntax passed. No k6 run.
+
+## Local verification on 2026-12-23
+
+- Image checks on Kiri — `tickets:dev` (ID prefix `47bd070d5946`) passed pip check and the read-only, network-disabled API import. Trivy 0.77.0 found zero Critical findings and 53 High Debian package findings across 16 distinct IDs with no fix listed. The CI filter for fixable High and Critical findings passed.
+- Live Kind checks — All three nodes were Ready. Both API replicas and the worker ran the scanned image. PostgreSQL was ready, both volumes bound, and the reservation smoke test confirmed a reservation after replaying the same key.
+- First installation — Kind's standard storage class waits for a consumer. Helm waited on the archive claim until the CI archive job ran in a second shell during installation. The job completed. A fresh installation may still need this intervention because CI schedules the job after Helm returns.
+- The lightweight profile skipped monitoring and tracing. Restore, PostgreSQL concurrency, load testing, hosted CI and AWS remain unverified.

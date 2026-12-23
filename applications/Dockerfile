@@ -7,7 +7,11 @@ RUN apt-get update --error-on=any \
 
 WORKDIR /srv
 COPY requirements.txt .
-RUN python -m pip install --no-cache-dir -r requirements.txt && python -m pip check
+# Keep pip and its vendored dependencies out of the runtime environment.
+RUN python -m pip install --no-cache-dir -r requirements.txt \
+    && python -m pip check \
+    && python -m pip uninstall -y pip \
+    && rm -rf /usr/local/lib/python3.13/ensurepip
 COPY . .
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER 10001

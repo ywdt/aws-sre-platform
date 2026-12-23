@@ -2,7 +2,9 @@
 
 A ticket reservation service for practicing reliability engineering. Follow one request from a browser through a transactional PostgreSQL queue, measure its effect on an error budget, then test what happens when the database disappears.
 
-**Validation status** — Four offline unit tests passed. A SQLite transaction recovery drill passed. Kubernetes, PostgreSQL, dashboards, alerts, k6, Terraform, AWS and CI have **no live acceptance evidence yet**. See [the ledger](TASKS.md). No cloud deployment is needed to work locally.
+**Offline checks** — Four unit tests and a SQLite transaction recovery drill passed.
+
+**Local deployment** — The three-node Kind lab passed the reservation smoke test and PostgreSQL archive check with `FULL=0`. The archive job ran during Helm installation to bind the archive volume. See [the ledger](TASKS.md) for scan results and remaining checks. No cloud deployment is needed to work locally.
 
 ## System design
 
