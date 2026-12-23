@@ -4,7 +4,7 @@ A ticket reservation service for practicing reliability engineering. Follow one 
 
 **Offline checks** — Four unit tests and a SQLite transaction recovery drill passed.
 
-**Local deployment** — The three-node Kind lab passed the reservation smoke test and PostgreSQL archive check with `FULL=0`. The archive job ran during Helm installation to bind the archive volume. See [the ledger](TASKS.md) for scan results and remaining checks. No cloud deployment is needed to work locally.
+**Local deployment** — The three-node Kind lab passed the reservation smoke test and PostgreSQL archive check with `FULL=0`. That run required a manually started archive job during installation. `make local-up` now starts a short Job during Helm installation and upgrades to bind the archive volume and check access as the backup user. Fresh installation with this change still needs live verification. See [the ledger](TASKS.md) for scan results and remaining checks. No cloud deployment is needed to work locally.
 
 ## System design
 

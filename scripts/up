@@ -19,6 +19,7 @@ if [[ ${FULL:-1} == 1 ]]; then
 else
   monitor=false
 fi
-h upgrade --install tickets helm/tickets -n tickets -f kubernetes/local/values.yaml --set monitor=$monitor,tracing=$(if [[ $monitor == true && ${TRACE:-1} == 1 ]]; then echo true; else echo false; fi) --wait --timeout 7m
+h upgrade --install tickets helm/tickets -n tickets -f kubernetes/local/values.yaml --set monitor=$monitor,tracing=$(if [[ $monitor == true && ${TRACE:-1} == 1 ]]; then echo true; else echo false; fi) \
+  --set checkArchiveVolume=true --wait --wait-for-jobs --timeout 7m
 k rollout restart deploy/api deploy/worker
 for d in api worker; do k rollout status deploy/$d --timeout=180s; done

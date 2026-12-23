@@ -29,5 +29,10 @@ Performance runner revised to target the in-cluster Service. Synthetic report re
 
 - Image checks on Kiri — `tickets:dev` (ID prefix `47bd070d5946`) passed pip check and the read-only, network-disabled API import. Trivy 0.77.0 found zero Critical findings and 53 High Debian package findings across 16 distinct IDs with no fix listed. The CI filter for fixable High and Critical findings passed.
 - Live Kind checks — All three nodes were Ready. Both API replicas and the worker ran the scanned image. PostgreSQL was ready, both volumes bound, and the reservation smoke test confirmed a reservation after replaying the same key.
-- First installation — Kind's standard storage class waits for a consumer. Helm waited on the archive claim until the CI archive job ran in a second shell during installation. The job completed. A fresh installation may still need this intervention because CI schedules the job after Helm returns.
+- First installation — Kind's standard storage class waits for a consumer. Helm waited on the archive claim until the CI archive job ran in a second shell during installation. The job completed.
 - The lightweight profile skipped monitoring and tracing. Restore, PostgreSQL concurrency, load testing, hosted CI and AWS remain unverified.
+
+## Archive volume follow-up
+
+- Offline verification — Helm lint and rendering passed for the local storage check. The Job mounts the archive claim without database credentials. Helm waits for it to complete before returning from `make local-up`.
+- Pending live verification — On a fresh Kind lab, confirm the claim binds without intervention before CI creates the separate archive dump Job. The earlier manual run does not validate this change.

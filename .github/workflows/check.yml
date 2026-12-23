@@ -47,6 +47,7 @@ jobs:
           helm lint helm/tickets -f "$values"
           helm template tickets helm/tickets -f "$values" | ~/go/bin/kubeconform -strict -skip ServiceMonitor -summary
         done
+        helm template tickets helm/tickets -f kubernetes/local/values.yaml --set checkArchiveVolume=true,monitor=false,tracing=false --show-only templates/archive-check.yaml | ~/go/bin/kubeconform -strict -summary
         docker run --rm -v "$PWD/observability/prometheus:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.5.0 test rules test.yml
         docker build --pull --no-cache -t tickets:dev applications
         docker run --rm --read-only --network none tickets:dev python -c 'from api.main import app'
@@ -60,6 +61,7 @@ jobs:
         go install sigs.k8s.io/kind@v0.29.0
         export PATH="$(go env GOPATH)/bin:$PATH"
         FULL=0 SKIP_BUILD=1 make local-up
+        kubectl --context kind-sre-lab -n tickets wait --for=jsonpath='{.status.phase}'=Bound pvc/archives --timeout=30s
         make smoke-test
         kubectl --context kind-sre-lab -n tickets create job archive-check --from=cronjob/archive
         kubectl --context kind-sre-lab -n tickets wait --for=condition=complete job/archive-check --timeout=180s

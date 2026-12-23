@@ -1,0 +1,31 @@
+{{- if .Values.checkArchiveVolume }}
+# A CronJob alone cannot bind a WaitForFirstConsumer claim during Helm --wait.
+# Give each upgrade its own Job so retries can replace a failed check.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: archive-volume-{{ .Release.Revision }}
+spec:
+  activeDeadlineSeconds: 180
+  backoffLimit: 2
+  template:
+    metadata:
+      labels: {app: backup}
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext: {runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: check-volume
+        image: {{ .Values.postgres }}
+        command: [sh, -ec, "test -w /archives && test -x /archives"]
+        securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources:
+          requests: {cpu: 10m, memory: 16Mi}
+          limits: {cpu: 100m, memory: 32Mi}
+        volumeMounts:
+        - {name: archives, mountPath: /archives}
+      volumes:
+      - name: archives
+        persistentVolumeClaim: {claimName: archives}
+{{- end }}
