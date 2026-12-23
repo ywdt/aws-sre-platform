@@ -23,9 +23,16 @@ rules.append(dict(record="slo:remaining", expr="1 - slo:burn30d"))
 for alert, expr, severity, duration in [
     ("FastBurn", "slo:burn1h > 14.4 and slo:burn5m > 14.4", "critical", "1m"),
     ("SlowBurn", "slo:burn6h > 6 and slo:burn30m > 6", "warning", "5m"),
-    ("TelemetryMissing", 'absent(up{namespace="tickets",service="api"} == 1)', "critical", "1m"),
+    ("TelemetryMissing",
+     'absent(up{namespace="tickets",service="api"}) or '
+     'absent(up{namespace="tickets",service="worker"}) or '
+     'max by(namespace,service) (up{namespace="tickets",service=~"api|worker"}) == 0',
+     "critical", "1m"),
     ("DatabaseUnavailable", 'kube_statefulset_status_replicas_ready{namespace="tickets",statefulset="db"} < 1', "critical", "30s"),
-    ("QueueStalled", "min_over_time(queue_depth[5m]) > 0 and on() sum(increase(ticket_jobs_total[5m])) == 0", "warning", "1m"),
+    ("QueueStalled",
+     'max by(namespace) (queue_depth{namespace="tickets",service="api"}) > 0 '
+     'unless sum by(namespace) (increase(ticket_jobs_total{namespace="tickets",'
+     'service="worker",result="good"}[2m])) > 0', "warning", "5m"),
 ]:
     rules.append({"alert": alert, "expr": expr, "labels": {"severity": severity}, "for": duration})
 spec = {"groups": [dict(name="tickets", interval="30s", rules=rules)]}

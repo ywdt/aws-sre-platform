@@ -306,7 +306,7 @@
         },
         {
           "alert": "TelemetryMissing",
-          "expr": "absent(up{namespace=\"tickets\",service=\"api\"} == 1)",
+          "expr": "absent(up{namespace=\"tickets\",service=\"api\"}) or absent(up{namespace=\"tickets\",service=\"worker\"}) or max by(namespace,service) (up{namespace=\"tickets\",service=~\"api|worker\"}) == 0",
           "labels": {
             "severity": "critical"
           },
@@ -322,11 +322,11 @@
         },
         {
           "alert": "QueueStalled",
-          "expr": "min_over_time(queue_depth[5m]) > 0 and on() sum(increase(ticket_jobs_total[5m])) == 0",
+          "expr": "max by(namespace) (queue_depth{namespace=\"tickets\",service=\"api\"}) > 0 unless sum by(namespace) (increase(ticket_jobs_total{namespace=\"tickets\",service=\"worker\",result=\"good\"}[2m])) > 0",
           "labels": {
             "severity": "warning"
           },
-          "for": "1m"
+          "for": "5m"
         }
       ]
     }

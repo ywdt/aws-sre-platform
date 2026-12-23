@@ -68,7 +68,7 @@ Sign in locally as admin. Keep the generated password private. Run MODE=baseline
 | P99 ≤ 1 s | at least 99% in the 1 second bucket |
 | Processing 99.5% | committed decisions per claimed attempt |
 
-The lab cannot certify 30-day compliance with two days of retention. Empty traffic is unknown. Freeze discretionary changes when a budget runs out. Regenerate with python3 observability/grafana/build.py and python3 observability/prometheus/build.py. Run promtool test rules test.yml from observability/prometheus. Inspect target health before interpreting ratios.
+The lab cannot certify 30-day compliance with two days of retention. Empty traffic is unknown. Freeze discretionary changes when a budget runs out. Regenerate with python3 observability/grafana/build.py and python3 observability/prometheus/build.py. Run `make test-rules` from the repository root to test synthetic series with the same Docker image as CI. Inspect target health before interpreting ratios.
 
 ### Rehearse an incident
 

@@ -188,7 +188,7 @@
       },
       "targets": [
         {
-          "expr": "max(queue_depth)",
+          "expr": "max(queue_depth{namespace=\"tickets\",service=\"api\"})",
           "refId": "A"
         }
       ]

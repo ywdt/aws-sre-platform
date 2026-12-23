@@ -6,6 +6,8 @@ Critical pages go to the primary responder. Acknowledge within five minutes, esc
 |---|---|---|
 | Errors | Compare 429 and 503 logs by correlation, check DB readiness | Stop load or revert change, confirm healthy smoke and falling 5m burn |
 | Latency | Compare P99, query histogram, CPU throttling, queue | Limit traffic, raise replicas within capacity, verify both bucket ratios |
+| TelemetryMissing | Check the named service in Prometheus targets. The alert fires after one minute with no healthy scrape. | Check ServiceMonitor selectors, endpoints and pod readiness. Confirm at least one successful scrape per service. |
+| QueueStalled | Check worker logs, database readiness and the last committed decision. Failed attempts and missing worker metrics can both trigger this warning. | Restore worker processing and confirm pending reservations reach a terminal state. If API scrapes fail, verify queue depth independently. |
 | DB unavailable | Inspect db-0 events, PVC binding and pg_isready | Restore replica or mount, never delete claim, verify existing reservation |
 | Crash loop | Inspect previous logs, exit code and config refs | Revert image or config, check stable restart counter for 10m |
 | CPU or memory | Compare top pods with limits and OOM reason | Stop experiment, tune requests before scaling, check headroom |

@@ -30,3 +30,70 @@ tests:
   - expr: sli:good5m
     eval_time: 5m
     exp_samples: []
+- name: Repeated failed attempts do not drain the queue
+  interval: 30s
+  input_series:
+  - series: 'queue_depth{namespace="tickets",service="api",pod="api-a"}'
+    values: '3+0x14'
+  - series: 'queue_depth{namespace="tickets",service="api",pod="api-b"}'
+    values: '3+0x14'
+  - series: 'ticket_jobs_total{namespace="tickets",service="worker",result="bad"}'
+    values: '0+1x14'
+  - series: 'ticket_jobs_total{namespace="tickets",service="worker",result="good"}'
+    values: '0+0x11 1+0x2'
+  - series: 'ticket_jobs_total{namespace="other",service="worker",result="good"}'
+    values: '0+1x14'
+  alert_rule_test:
+  - eval_time: 4m30s
+    alertname: QueueStalled
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: QueueStalled
+    exp_alerts:
+    - exp_labels: {namespace: tickets, severity: warning}
+  - eval_time: 6m
+    alertname: QueueStalled
+    exp_alerts: []
+- name: Missing worker with a backlog and subsequent recovery
+  interval: 30s
+  input_series:
+  - series: 'up{namespace="tickets",service="api"}'
+    values: '1+0x14'
+  - series: 'up{namespace="tickets",service="worker"}'
+    values: '_x12 1+0x2'
+  - series: 'queue_depth{namespace="tickets",service="api"}'
+    values: '2+0x11 0+0x2'
+  - series: 'queue_depth{namespace="other",service="api"}'
+    values: '3+0x14'
+  alert_rule_test:
+  - eval_time: 1m
+    alertname: TelemetryMissing
+    exp_alerts:
+    - exp_labels: {namespace: tickets, service: worker, severity: critical}
+  - eval_time: 5m
+    alertname: QueueStalled
+    exp_alerts:
+    - exp_labels: {namespace: tickets, severity: warning}
+  - eval_time: 7m
+    alertname: TelemetryMissing
+    exp_alerts: []
+  - eval_time: 7m
+    alertname: QueueStalled
+    exp_alerts: []
+- name: One healthy replica keeps the service observable
+  interval: 30s
+  input_series:
+  - series: 'up{namespace="tickets",service="api",pod="api-a"}'
+    values: '0+0x6'
+  - series: 'up{namespace="tickets",service="api",pod="api-b"}'
+    values: '1+0x2 0+0x3'
+  - series: 'up{namespace="tickets",service="worker"}'
+    values: '1+0x6'
+  alert_rule_test:
+  - eval_time: 1m
+    alertname: TelemetryMissing
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: TelemetryMissing
+    exp_alerts:
+    - exp_labels: {namespace: tickets, service: api, severity: critical}

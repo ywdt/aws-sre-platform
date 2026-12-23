@@ -48,7 +48,7 @@ jobs:
           helm template tickets helm/tickets -f "$values" | ~/go/bin/kubeconform -strict -skip ServiceMonitor -summary
         done
         helm template tickets helm/tickets -f kubernetes/local/values.yaml --set checkArchiveVolume=true,monitor=false,tracing=false --show-only templates/archive-check.yaml | ~/go/bin/kubeconform -strict -summary
-        docker run --rm -v "$PWD/observability/prometheus:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.5.0 test rules test.yml
+        make test-rules
         docker build --pull --no-cache -t tickets:dev applications
         docker run --rm --read-only --network none tickets:dev python -c 'from api.main import app'
     - uses: aquasecurity/trivy-action@v0.36.0

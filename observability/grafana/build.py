@@ -27,7 +27,7 @@ dashboard("application", {
        for p in (50, 95, 99)},
     **{metric+" mean seconds": rate(metric+"_seconds_sum")+"/"+rate(metric+"_seconds_count")
        for metric in ("db_query", "job")},
-    "Pending": "max(queue_depth)"})
+    "Pending": 'max(queue_depth{namespace="tickets",service="api"})'})
 dashboard("infrastructure", {
     "CPU busy": '1-avg by(instance)(rate(node_cpu_seconds_total{mode="idle"}[5m]))',
     "Memory used": "1-node_memory_MemAvailable_bytes/node_memory_MemTotal_bytes",

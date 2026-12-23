@@ -36,3 +36,8 @@ Performance runner revised to target the in-cluster Service. Synthetic report re
 
 - Offline verification — Helm lint and rendering passed for the local storage check. The Job mounts the archive claim without database credentials. Helm waits for it to complete before returning from `make local-up`.
 - Pending live verification — On a fresh Kind lab, confirm the claim binds without intervention before CI creates the separate archive dump Job. The earlier manual run does not validate this change.
+
+## Alert verification follow-up
+
+- Offline verification — `make test` passed four unit tests. `make test-rules` passed six synthetic groups with promtool 3.5.0, including repeated worker failures, missing targets, partial API outages and recovery. CI uses the same Make target.
+- Pending live verification — Confirm service labels on scraped targets, controlled alert delivery and recovery in the designated Kind lab. No live alert or incident timing was measured here.
